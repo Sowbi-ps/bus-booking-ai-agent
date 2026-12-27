@@ -1,0 +1,6 @@
+.venv/
+.venv-voice/
+__pycache__/
+console-recordings/
+.env
+.DS_Store

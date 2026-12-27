@@ -1,0 +1,9 @@
+# Only these go into the box. Everything else, including .env, stays out.
+*
+!*.py
+!*.sql
+!policies
+!requirements.txt
+!deploy/start.sh
+voice.py
+voice_approval.py
