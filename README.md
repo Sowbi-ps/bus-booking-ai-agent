@@ -81,6 +81,12 @@ Keep the APIs running, and in a second Terminal window run:
 
 The agent uses `gpt-6-luna`. To use another model, add a line such as `OPENAI_MODEL=name` to `.env`.
 
+## Speak on the chat page
+
+Press the microphone in the message box, speak for up to 30 seconds, and send. This works online
+too. Your recording is sent to OpenAI and turned into words, and your browser reads the reply
+aloud. Bookings and cancellations still need a click on Yes.
+
 ## Talk to the agent
 
 The voice packages need Python 3.13, so they get their own environment. Use headphones if you can.
@@ -141,7 +147,7 @@ Both kinds use a separate database called `busbooking_test`, which they create a
 .venv/bin/python -m tests.ai_tests
 ```
 
-- **Code tests** (35) check fixed rules such as double booking, refunds, privacy and approval. They
+- **Code tests** (39) check fixed rules such as double booking, refunds, privacy and approval. They
   don't use OpenAI.
 - **AI tests** (30) send sample messages to the real model and check which tool it used, with which
   details, and what it said. Results go to `ai_test_results.md`. This uses a little OpenAI credit.
@@ -155,7 +161,8 @@ Both kinds use a separate database called `busbooking_test`, which they create a
 
 Only the chat page can be reached from the internet. It asks for a password and accepts 100
 messages a day. Keys are stored as Azure secrets. The app stops when nobody is using it, but the
-database keeps running. Voice runs only on your own computer.
+database keeps running. The microphone button works online. Live calls (`voice.py`) run only on your
+own computer.
 
 To delete everything: `az group delete --name bus-booking`
 

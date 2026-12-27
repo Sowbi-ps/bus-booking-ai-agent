@@ -16,6 +16,7 @@ from langgraph.types import Command
 from openai import AuthenticationError, OpenAIError, RateLimitError
 
 from agent import BookingProblem, build_agent, call_api
+from speech import MAX_RECORDING_BYTES, read_aloud_html, transcribe
 
 st.set_page_config(page_title="Bus booking assistant", page_icon="🚌")
 st.title("🚌 Bus booking assistant")
@@ -50,15 +51,37 @@ if "chat_id" not in st.session_state:
 config = {"configurable": {"thread_id": st.session_state.chat_id}}
 
 
-def run(step):
-    """Move the agent forward until it replies or needs a yes/no."""
+def words_to_speak():
+    """What to read aloud: the yes/no question if there is one, otherwise the last reply."""
+    state = agent.get_state(config)
+    if state.interrupts:
+        return "Please check the details on the screen, then press Yes or No."
+    messages = state.values.get("messages", [])
+    return messages[-1].text if messages and isinstance(messages[-1], AIMessage) else None
+
+
+def run(step, recording=None):
+    """Move the agent forward until it replies or needs a yes/no.
+
+    A recording is turned into words first, then treated like a typed message.
+    """
     st.session_state.error = None
     try:
+        if recording is not None and len(recording) > MAX_RECORDING_BYTES:
+            raise BookingProblem("That recording is too long. Please keep it under 30 seconds")
         # Answering Yes or No (a Command) is always allowed, so a booking is never left half done.
         if os.getenv("DAILY_MESSAGE_LIMIT") and not isinstance(step, Command):
             call_api("POST", "/messages/count")
+        if recording is not None:
+            with st.spinner("Listening..."):
+                heard = transcribe(recording)
+            if not heard:
+                raise BookingProblem("I couldn't hear any words. Please try again")
+            step = {"messages": [HumanMessage(heard)]}
         with st.spinner("Working on it..."):
             agent.invoke(step, config)
+        if st.session_state.get("voice_replies"):
+            st.session_state.speak = words_to_speak()
     except BookingProblem as problem:
         st.session_state.error = str(problem)
     except AuthenticationError:
@@ -110,8 +133,21 @@ if stuck or st.session_state.get("error"):
 if stuck and st.button("Try again"):
     run(None)
 
-text = st.chat_input("Where would you like to go?", max_chars=500, disabled=bool(waiting or stuck))
-if text:
+# Spoken once: pop() forgets the words, so they aren't repeated when the page redraws.
+if speak := st.session_state.pop("speak", None):
+    st.html(read_aloud_html(speak), unsafe_allow_javascript=True)
+
+said = st.chat_input(
+    "Type, or press the microphone to speak",
+    max_chars=500,
+    accept_audio=True,
+    disabled=bool(waiting or stuck),
+)
+if said and said.audio:
+    st.session_state.voice_replies = True  # spoken to, so speak back
+    run(None, recording=said.audio.getvalue())
+elif said and said.text:
+    st.session_state.voice_replies = False
     with st.chat_message("user"):
-        st.markdown(text)
-    run({"messages": [HumanMessage(text)]})
+        st.markdown(said.text)
+    run({"messages": [HumanMessage(said.text)]})
